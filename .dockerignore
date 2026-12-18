@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/uploads/
+.git/
+.vs/
+.idea/
+BugTracker.Tests/
+docs/
+*.zip
+.env

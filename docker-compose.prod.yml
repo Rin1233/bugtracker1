@@ -1,0 +1,40 @@
+# Запуск всего сайта на своём сервере (VPS): docker compose -f docker-compose.prod.yml up -d --build
+# Перед запуском создайте рядом файл .env по образцу .env.example.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bugtracker
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: bugtracker
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  app:
+    build: .
+    restart: unless-stopped        # если база ещё не готова, приложение перезапустится само
+    depends_on:
+      - db
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=bugtracker;Username=bugtracker;Password=${DB_PASSWORD}"
+      Storage__UploadsPath: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+
+  caddy:                           # принимает запросы из интернета и сам выпускает HTTPS-сертификат
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+    depends_on:
+      - app
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:

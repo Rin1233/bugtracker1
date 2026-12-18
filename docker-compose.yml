@@ -1,0 +1,15 @@
+# Локальная база для разработки: docker compose up -d
+services:
+  db:
+    image: postgres:17
+    container_name: bugtracker-db
+    environment:
+      POSTGRES_USER: bugtracker
+      POSTGRES_PASSWORD: bugtracker
+      POSTGRES_DB: bugtracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - bugtracker-data:/var/lib/postgresql/data
+volumes:
+  bugtracker-data:

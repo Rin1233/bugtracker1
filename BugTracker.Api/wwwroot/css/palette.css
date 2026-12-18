@@ -1,0 +1,21 @@
+/* Палитра проекта (шкалы совпадают со страницей палитры) + семантические цвета интерфейса из макетов. */
+:root {
+  --spruce-900:#1F200F; --spruce-800:#3E3F20; --spruce-700:#656736; --spruce-600:#86884A; --spruce-500:#A3A65F;
+  --almond-800:#332C1E; --almond-700:#56482E; --almond-200:#E2CBA2; --almond-50:#F9F8F5;
+  --gingerbread-700:#956B38; --gingerbread-main:#CE8A39; --gingerbread-200:#EFE3D6; --gingerbread-100:#FAF8F4;
+  --hearth-coal-main:#A43A17; --hearth-coal-200:#EFD2C8;
+
+  color-scheme: light;
+  --bg:#EFE3D6;       /* фон страницы */
+  --card:#FAF8F4;     /* карточки */
+  --head:#56482E;     /* шапка */
+  --ac:#CE8A39;       /* главный акцент, рамки */
+  --olive:#86884A;    /* кнопки действий */
+  --ink:#1F200F;      /* основной текст */
+  --ink2:#332C1E;     /* заголовки таблиц */
+  --mut:#656736;      /* второстепенный текст */
+  --light:#F9F8F5;
+  --hi:#A43A17; --md:#956B38; --lo:#656736;
+  --er:#EFD2C8;
+  --font:"Iosevka Charon","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
