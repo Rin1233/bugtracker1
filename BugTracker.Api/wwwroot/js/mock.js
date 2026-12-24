@@ -23,6 +23,7 @@ const db = {
     t(40, 'p1', 'Не грузится превью фото', 'Closed', 'High', null, ['u2'], 4400),
   ],
   updates: [],
+  invites: [],
   seq: 100,
 };
 function t(number, projectId, title, status, priority, deadline, assignees, ageMin, description = 'Описание бага: шаги воспроизведения и результат.') {
@@ -78,7 +79,10 @@ export async function mockRequest(method, url, body) {
     db.projects.push(p); return { id: p.id, name: p.name, role: 'Admin' };
   }
   if (R('POST', /^\/api\/projects\/join$/)) {
-    if (String(body.code).toUpperCase() !== PAGE_CODE) fail('Код не найден или уже не действует. Попросите админа создать новый.', 404);
+    const typed = String(body.code).toUpperCase();
+    const inv = db.invites.find(x => x.code === typed);
+    if (inv) fail(inv.revoked ? 'Этот код уже использован или заменён новым. Попросите админа создать новый.' : 'Вы уже участник этого проекта.', inv.revoked ? 410 : 409);
+    if (typed !== PAGE_CODE) fail('Код не найден. Проверьте, что он введён без ошибок.', 404);
     if (db.projects.some(p => p.name === 'Админ-панель')) fail('Вы уже участник этого проекта.', 409);
     const p = { id: `p${++db.seq}`, name: 'Админ-панель', repoUrl: null, fixedRole: 'Developer', others: ['u2:Admin'] };
     db.projects.push(p); return { id: p.id, name: p.name, role: 'Developer' };
@@ -98,6 +102,8 @@ export async function mockRequest(method, url, body) {
   if (R('DELETE', /^\/api\/projects\/([^/]+)\/members\/([^/]+)$/)) { const p = db.projects.find(x => x.id === m[1]); p.others = p.others.filter(s => !s.startsWith(m[2] + ':')); return null; }
   if (R('POST', /^\/api\/projects\/([^/]+)\/invitations$/)) {
     const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = 'BUG-'; for (let i = 0; i < 4; i++) code += c[Math.floor(Math.random() * c.length)];
+    db.invites.filter(x => x.projectId === m[1]).forEach(x => { x.revoked = true; }); // новый код отменяет прежние
+    db.invites.push({ code, projectId: m[1], revoked: false });
     return { code, expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() };
   }
   if (R('GET', /^\/api\/projects\/([^/]+)\/updates$/)) return page(db.updates.filter(u => u.projectId === m[1]), q);
@@ -132,12 +138,14 @@ export async function mockRequest(method, url, body) {
     switch (m[2]) {
       case 'take': if (!['New', 'InProgress'].includes(tk.status)) fail('Тикет нельзя взять в работу.', 400);
         tk.status = 'InProgress'; if (!tk.assignees.includes(me.id)) tk.assignees.push(me.id); addUpdate(tk, `Тикет взят в работу — ${me.name}`); break;
-      case 'commit': if (tk.status !== 'InProgress') fail('Сначала возьмите тикет в работу.', 400);
+      case 'commit': if (!['New', 'InProgress'].includes(tk.status)) fail('Коммит можно прикрепить, пока тикет в работе.', 400);
         tk.commits.push({ id: `c${++db.seq}`, url: body.url, message: 'fix: ' + body.url.split('/').pop(), createdAt: new Date().toISOString() });
         tk.status = 'InReview'; addUpdate(tk, `Прикреплён коммит — ${me.name}`); break;
       case 'accept': tk.status = 'Closed'; addUpdate(tk, `Исправление подтверждено — ${me.name}`); break;
       case 'reject': tk.status = 'InProgress'; addUpdate(tk, `Возвращён в разработку — ${me.name}`); break;
-      case 'assignees': tk.assignees = body.userIds; addUpdate(tk, `Назначены ответственные — ${me.name}`); break;
+      case 'assignees': tk.assignees = body.userIds;
+        if (tk.assignees.length && tk.status === 'New') tk.status = 'InProgress'; else if (!tk.assignees.length && tk.status === 'InProgress') tk.status = 'New';
+        addUpdate(tk, `Назначены ответственные — ${me.name}`); break;
       case 'comments': tk.comments.push({ id: `m${++db.seq}`, authorId: me.id, text: body.text, createdAt: new Date().toISOString() });
         addUpdate(tk, `Добавлен комментарий — ${me.name}`); break;
       case 'attachments': { const f = body.get('file'); tk.attachments.push({ id: `a${++db.seq}`, fileName: f.name, size: f.size }); break; }

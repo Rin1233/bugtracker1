@@ -32,8 +32,8 @@ public class ProjectsController(AppDbContext db, ProjectAccess access, ActivityS
         string? repo = null;
         if (!string.IsNullOrWhiteSpace(req.RepoUrl))
         {
-            repo = GitHubLinks.NormalizeRepo(req.RepoUrl)
-                ?? throw new ApiException(400, "Ссылка должна быть вида https://github.com/владелец/репозиторий.");
+            repo = RepoLinks.NormalizeRepo(req.RepoUrl)
+                ?? throw new ApiException(400, $"Ссылка должна вести на репозиторий {RepoLinks.SupportedText}, например https://github.com/владелец/репозиторий.");
         }
         var project = new Project { Name = req.Name.Trim(), RepoUrl = repo, CreatedById = User.GetUserId() };
         project.Members.Add(new ProjectMember { UserId = User.GetUserId(), Role = ProjectRole.Admin });
@@ -87,10 +87,20 @@ public class ProjectsController(AppDbContext db, ProjectAccess access, ActivityS
     {
         var uid = User.GetUserId();
         var code = req.Code.Trim().ToUpperInvariant();
-        var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Code == code && !i.Revoked && i.ExpiresAt > DateTime.UtcNow)
-            ?? throw new ApiException(404, "Код не найден или уже не действует. Попросите админа создать новый.");
+        var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Code == code)
+            ?? throw new ApiException(404, "Код не найден. Проверьте, что он введён без ошибок.");
+        if (invitation.Revoked)
+            throw new ApiException(410, "Этот код уже использован или заменён новым. Попросите админа создать новый.");
+        if (invitation.ExpiresAt <= DateTime.UtcNow)
+            throw new ApiException(410, "Срок действия кода истёк. Попросите админа создать новый.");
         if (await db.ProjectMembers.AnyAsync(m => m.ProjectId == invitation.ProjectId && m.UserId == uid))
             throw new ApiException(409, "Вы уже участник этого проекта.");
+
+        // Код одноразовый. «Гасим» его одним запросом, чтобы по одному коду не вошли двое одновременно.
+        var consumed = await db.Invitations.Where(i => i.Id == invitation.Id && !i.Revoked)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Revoked, true));
+        if (consumed == 0)
+            throw new ApiException(410, "Этот код уже использован или заменён новым. Попросите админа создать новый.");
 
         // Роль по умолчанию разработчик; админ потом меняет её на экране «Участники».
         db.ProjectMembers.Add(new ProjectMember { ProjectId = invitation.ProjectId, UserId = uid, Role = ProjectRole.Developer });
@@ -108,6 +118,9 @@ public class ProjectsController(AppDbContext db, ProjectAccess access, ActivityS
         var attempts = 0;
         do { code = InviteCodes.New(); }
         while (await db.Invitations.AnyAsync(i => i.Code == code) && ++attempts < 10);
+        // Новый код отменяет все прежние действующие коды этого проекта.
+        await db.Invitations.Where(i => i.ProjectId == id && !i.Revoked)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Revoked, true));
         var invitation = new Invitation { ProjectId = id, Code = code, CreatedById = uid, ExpiresAt = DateTime.UtcNow.AddDays(7) };
         db.Invitations.Add(invitation);
         await db.SaveChangesAsync();
@@ -182,7 +195,7 @@ public class ProjectsController(AppDbContext db, ProjectAccess access, ActivityS
                 c.TicketId, c.Url, c.CreatedAt,
                 Number = db.Tickets.Where(t => t.Id == c.TicketId).Select(t => t.Number).FirstOrDefault(),
             }).ToListAsync();
-        var items = rows.Select(r => new CommitItemDto(r.TicketId, r.Number, r.Url, "Коммит " + GitHubLinks.ShortHash(r.Url), r.CreatedAt)).ToList();
+        var items = rows.Select(r => new CommitItemDto(r.TicketId, r.Number, r.Url, "Коммит " + RepoLinks.ShortHash(r.Url), r.CreatedAt)).ToList();
         return new SoftwareDto(repoUrl, items, total, page, pageSize);
     }
 

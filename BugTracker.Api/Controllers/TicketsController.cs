@@ -121,6 +121,10 @@ public class TicketsController(AppDbContext db, ProjectAccess access, ActivitySe
         foreach (var userId in wanted.Where(w => ticket.Assignees.All(a => a.UserId != w)))
             db.TicketAssignees.Add(new TicketAssignee { TicketId = ticket.Id, UserId = userId });
 
+        // Назначенному разработчику тикет сразу «в процессе»; если ответственных не осталось, тикет снова «новый».
+        if (wanted.Count > 0 && ticket.Status == TicketStatus.New) ticket.Status = TicketStatus.InProgress;
+        else if (wanted.Count == 0 && ticket.Status == TicketStatus.InProgress) ticket.Status = TicketStatus.New;
+
         ticket.UpdatedAt = DateTime.UtcNow;
         activity.Add(ticket.ProjectId, ticket.Id, User.GetUserId(), ActivityTypes.Assigned);
         await db.SaveChangesAsync();
@@ -151,10 +155,10 @@ public class TicketsController(AppDbContext db, ProjectAccess access, ActivitySe
         if (ticket.Assignees.All(a => a.UserId != uid))
             throw new ApiException(403, "Прикрепить коммит может только ответственный разработчик.");
         var url = req.Url.Trim();
-        if (!GitHubLinks.TryParseCommit(url, out _, out _, out _))
-            throw new ApiException(400, "Ссылка должна вести на коммит: https://github.com/владелец/репозиторий/commit/хеш.");
+        if (!RepoLinks.TryParseCommit(url, out _, out _, out _))
+            throw new ApiException(400, $"Ссылка должна вести на коммит в {RepoLinks.SupportedText}, например https://github.com/владелец/репозиторий/commit/хеш.");
         var repoUrl = await db.Projects.Where(p => p.Id == ticket.ProjectId).Select(p => p.RepoUrl).FirstOrDefaultAsync();
-        if (!GitHubLinks.CommitBelongsToRepo(url, repoUrl))
+        if (!RepoLinks.CommitBelongsToRepo(url, repoUrl))
             throw new ApiException(400, $"Коммит должен быть из репозитория проекта: {repoUrl}.");
 
         ticket.Status = TicketWorkflow.AttachCommit(ticket.Status);

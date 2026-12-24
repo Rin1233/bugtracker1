@@ -11,11 +11,12 @@ public static class TicketWorkflow
             ? TicketStatus.InProgress
             : throw new ApiException(400, "Этот тикет нельзя взять в работу.");
 
-    // Разработчик прикрепил коммит: В процессе -> На проверке.
+    // Ответственный разработчик прикрепил коммит: Новый или В процессе -> На проверке.
+    // (Новый допускаем для тикетов, назначенных админом до того, как статус стал синхронизироваться с назначением.)
     public static TicketStatus AttachCommit(TicketStatus s) =>
-        s == TicketStatus.InProgress
+        s is TicketStatus.New or TicketStatus.InProgress
             ? TicketStatus.InReview
-            : throw new ApiException(400, "Коммит можно прикрепить, когда тикет в процессе. Сначала возьмите его в работу.");
+            : throw new ApiException(400, "Коммит можно прикрепить, пока тикет в работе. Этот тикет уже на проверке или закрыт.");
 
     // Тестировщик подтвердил исправление: На проверке -> Закрыт.
     public static TicketStatus Accept(TicketStatus s) =>
