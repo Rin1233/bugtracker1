@@ -45,12 +45,15 @@ export async function renderMembers(root) {
   async function openInvite() {
     const m = openModal(`<h2>Пригласить в проект</h2>
       <p class="hint">Передайте код человеку вне системы. Он вводит его на экране «Войти по коду».</p>
-      <div class="code" id="code">…</div><div class="err" id="err" hidden></div>
+      <div class="code" id="code">…</div>
+      <p class="hint" id="life"></p>
+      <p class="hint">Код одноразовый: после входа по нему он перестаёт действовать. Новый код сразу отменяет предыдущий. Действует 7 дней.</p>
+      <div class="err" id="err" hidden></div>
       <div class="row end"><button class="btn" id="regen">Создать новый код</button><button class="btn olive" id="done">Готово</button></div>`);
     const code = m.el.querySelector('#code'), err = m.el.querySelector('#err');
     async function gen() {
       err.hidden = true;
-      try { const r = await api.post(`/api/projects/${p.id}/invitations`); code.textContent = r.code; }
+      try { const r = await api.post(`/api/projects/${p.id}/invitations`); code.textContent = r.code; m.el.querySelector('#life').textContent = 'Действует до ' + new Date(r.expiresAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) + '.'; }
       catch (e) { code.textContent = '—'; err.textContent = e.message; err.hidden = false; }
     }
     m.el.querySelector('#regen').addEventListener('click', gen);

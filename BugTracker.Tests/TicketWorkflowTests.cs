@@ -17,12 +17,13 @@ public class TicketWorkflowTests
     public void Take_Rejected_FromReviewOrClosed(TicketStatus from) =>
         Assert.Equal(400, Assert.Throws<ApiException>(() => TicketWorkflow.Take(from)).Status);
 
-    [Fact]
-    public void AttachCommit_MovesInProgressToReview() =>
-        Assert.Equal(TicketStatus.InReview, TicketWorkflow.AttachCommit(TicketStatus.InProgress));
+    [Theory]
+    [InlineData(TicketStatus.New)]          // тикет назначен админом, статус ещё «новый»
+    [InlineData(TicketStatus.InProgress)]
+    public void AttachCommit_MovesToReview(TicketStatus from) =>
+        Assert.Equal(TicketStatus.InReview, TicketWorkflow.AttachCommit(from));
 
     [Theory]
-    [InlineData(TicketStatus.New)]
     [InlineData(TicketStatus.InReview)]
     [InlineData(TicketStatus.Closed)]
     public void AttachCommit_Rejected_FromOtherStatuses(TicketStatus from) =>

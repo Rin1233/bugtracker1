@@ -4,7 +4,8 @@ import { setProject } from '../state.js';
 export function renderJoin(root) {
   root.innerHTML = `<form class="card narrow" id="f" novalidate>
     <h2>Присоединиться к проекту</h2>
-    <label for="c">Код приглашения</label><input id="c" placeholder="BUG-7K2Q" autocomplete="off">
+    <label for="c">Код приглашения</label><input id="c" class="caps" placeholder="BUG-7K2Q" autocomplete="off">
+    <p class="hint">Регистр букв не важен. Код одноразовый, его выдаёт админ проекта.</p>
     <div class="err" id="err" hidden></div>
     <div class="row mt"><a class="btn grow" href="#projects">‹ Назад</a><button class="btn olive grow">Присоединиться</button></div></form>`;
   const err = root.querySelector('#err');

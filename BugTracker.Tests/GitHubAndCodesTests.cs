@@ -2,51 +2,70 @@ using BugTracker.Api.Services;
 
 namespace BugTracker.Tests;
 
-public class GitHubLinksTests
+public class RepoLinksTests
 {
     [Theory]
     [InlineData("https://github.com/team/shop", "https://github.com/team/shop")]
     [InlineData("https://github.com/team/shop/", "https://github.com/team/shop")]
     [InlineData("https://github.com/team/shop.git", "https://github.com/team/shop")]
     [InlineData("  https://github.com/Team/Shop  ", "https://github.com/Team/Shop")]
+    [InlineData("https://www.github.com/team/shop", "https://github.com/team/shop")]
+    [InlineData("https://gitlab.com/team/shop", "https://gitlab.com/team/shop")]
+    [InlineData("https://gitlab.com/group/sub/shop.git", "https://gitlab.com/group/sub/shop")]
+    [InlineData("https://bitbucket.org/team/shop", "https://bitbucket.org/team/shop")]
     public void NormalizeRepo_Accepts(string input, string expected) =>
-        Assert.Equal(expected, GitHubLinks.NormalizeRepo(input));
+        Assert.Equal(expected, RepoLinks.NormalizeRepo(input));
 
     [Theory]
     [InlineData("")]
     [InlineData("http://github.com/team/shop")]
-    [InlineData("https://gitlab.com/team/shop")]
+    [InlineData("https://example.com/team/shop")]
     [InlineData("https://github.com/team")]
     [InlineData("https://github.com/team/shop/issues")]
-    public void NormalizeRepo_Rejects(string input) => Assert.Null(GitHubLinks.NormalizeRepo(input));
+    [InlineData("https://gitlab.com/team")]
+    [InlineData("https://gitlab.com/team/shop/-/tree/main")]
+    [InlineData("https://bitbucket.org/team/shop/src/main")]
+    [InlineData("https://github.com:8443/team/shop")]
+    [InlineData("https://github.com/team/shop?tab=readme")]
+    public void NormalizeRepo_Rejects(string input) => Assert.Null(RepoLinks.NormalizeRepo(input));
 
-    [Fact]
-    public void TryParseCommit_ParsesParts()
+    [Theory]
+    [InlineData("https://github.com/team/shop/commit/A3F9C21", "github.com", "team/shop", "A3F9C21")]
+    [InlineData("https://gitlab.com/group/sub/shop/-/commit/a3f9c21b", "gitlab.com", "group/sub/shop", "a3f9c21b")]
+    [InlineData("https://gitlab.com/team/shop/commit/a3f9c21", "gitlab.com", "team/shop", "a3f9c21")]
+    [InlineData("https://bitbucket.org/team/shop/commits/a3f9c21d4", "bitbucket.org", "team/shop", "a3f9c21d4")]
+    public void TryParseCommit_ParsesParts(string url, string host, string repo, string hash)
     {
-        Assert.True(GitHubLinks.TryParseCommit("https://github.com/team/shop/commit/A3F9C21", out var o, out var r, out var h));
-        Assert.Equal(("team", "shop", "A3F9C21"), (o, r, h));
+        Assert.True(RepoLinks.TryParseCommit(url, out var h, out var r, out var c));
+        Assert.Equal((host, repo, hash), (h, r, c));
     }
 
     [Theory]
-    [InlineData("https://github.com/team/shop/commit/abc")]            // слишком короткий хеш
+    [InlineData("https://github.com/team/shop/commit/abc")]              // слишком короткий хеш
     [InlineData("https://github.com/team/shop/pull/12")]
+    [InlineData("https://github.com/team/shop/commits/a3f9c21")]         // у GitHub «commit», а не «commits»
     [InlineData("https://github.com/team/shop/commit/zzzzzzz")]
+    [InlineData("https://bitbucket.org/team/shop/commit/a3f9c21")]       // у Bitbucket «commits»
+    [InlineData("https://gitlab.com/team/-/commit/a3f9c21")]             // нет репозитория
+    [InlineData("https://example.com/team/shop/commit/a3f9c21")]
     [InlineData("javascript:alert(1)")]
-    public void TryParseCommit_Rejects(string url) => Assert.False(GitHubLinks.TryParseCommit(url, out _, out _, out _));
+    public void TryParseCommit_Rejects(string url) => Assert.False(RepoLinks.TryParseCommit(url, out _, out _, out _));
 
     [Fact]
-    public void CommitBelongsToRepo_ChecksOwnerAndRepo()
+    public void CommitBelongsToRepo_ChecksServiceAndPath()
     {
         const string commit = "https://github.com/team/shop/commit/a3f9c21";
-        Assert.True(GitHubLinks.CommitBelongsToRepo(commit, "https://github.com/team/shop"));
-        Assert.True(GitHubLinks.CommitBelongsToRepo(commit, "https://github.com/TEAM/Shop.git")); // регистр и .git не важны
-        Assert.True(GitHubLinks.CommitBelongsToRepo(commit, null));                               // репозиторий не задан
-        Assert.False(GitHubLinks.CommitBelongsToRepo(commit, "https://github.com/team/other"));
+        Assert.True(RepoLinks.CommitBelongsToRepo(commit, "https://github.com/team/shop"));
+        Assert.True(RepoLinks.CommitBelongsToRepo(commit, "https://github.com/TEAM/Shop.git")); // регистр и .git не важны
+        Assert.True(RepoLinks.CommitBelongsToRepo(commit, null));                               // репозиторий не задан
+        Assert.False(RepoLinks.CommitBelongsToRepo(commit, "https://github.com/team/other"));
+        Assert.False(RepoLinks.CommitBelongsToRepo(commit, "https://gitlab.com/team/shop"));    // другой сервис
+        Assert.True(RepoLinks.CommitBelongsToRepo("https://gitlab.com/g/sub/shop/-/commit/a3f9c21", "https://gitlab.com/g/sub/shop"));
     }
 
     [Fact]
     public void ShortHash_IsSevenLowercaseChars() =>
-        Assert.Equal("a3f9c21", GitHubLinks.ShortHash("https://github.com/team/shop/commit/A3F9C21BBBB"));
+        Assert.Equal("a3f9c21", RepoLinks.ShortHash("https://github.com/team/shop/commit/A3F9C21BBBB"));
 }
 
 public class InviteCodesTests

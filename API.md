@@ -17,15 +17,15 @@
 | Метод | Адрес | Тело → ответ | Кто |
 |---|---|---|---|
 | GET | /api/projects | → `[{id,name,role}]` (роль текущего пользователя) | любой |
-| POST | /api/projects | `{name,repoUrl?}` → `{id,name,role:"Admin"}` | любой |
+| POST | /api/projects | `{name,repoUrl?}` (репозиторий: GitHub, GitLab или Bitbucket) → `{id,name,role:"Admin"}` | любой |
 | GET | /api/projects/{id} | → `{id,name,repoUrl,role,counts:{New,InProgress,InReview,Closed} (главная страница больше не показывает счётчики),updates:[{ticketId,number,text,createdAt}]}` (3 последних) | участник |
 | DELETE | /api/projects/{id} | → 204 | Admin |
 | POST | /api/projects/{id}/leave | → 204 | участник |
-| POST | /api/projects/join | `{code}` → `{id,name,role}`; ошибки 404 (нет кода), 409 (уже участник) | любой |
+| POST | /api/projects/join | `{code}` (регистр букв не важен) → `{id,name,role}`; ошибки 404 (нет кода), 410 (код использован, заменён или просрочен), 409 (уже участник). Код после входа гасится | любой |
 | GET | /api/projects/{id}/members | → `[{userId,name,email,role}]` | участник |
 | PUT | /api/projects/{id}/members/{userId}/role | `{role}` → 204 | Admin |
 | DELETE | /api/projects/{id}/members/{userId} | → 204 | Admin |
-| POST | /api/projects/{id}/invitations | → `{code,expiresAt}` | Admin |
+| POST | /api/projects/{id}/invitations | → `{code,expiresAt}`; код действует 7 дней и подходит одному человеку; новый код отменяет все прежние коды проекта | Admin |
 
 ## Тикеты (этап 3)
 | Метод | Адрес | Тело → ответ | Кто |
@@ -34,9 +34,9 @@
 | POST | /api/projects/{id}/tickets | `{title,description}` → тикет из списка | Tester |
 | GET | /api/tickets/{id} | → `{id,projectId,number,title,description,status,priority,deadline,role,assignees:[{id,name}],attachments:[{id,fileName,size}],commits:[{id,url,createdAt}],comments:[{id,author,text,createdAt}]}` (`role` роль вызывающего в проекте) | участник |
 | PUT | /api/tickets/{id} | `{priority,deadline}` (оба могут быть null; новый дедлайн не раньше сегодняшнего, иначе 400) → 204 | Admin |
-| PUT | /api/tickets/{id}/assignees | `{userIds:[...]}` (только Developer) → 204 | Admin |
+| PUT | /api/tickets/{id}/assignees | `{userIds:[...]}` (только Developer) → 204. Новый тикет с ответственными становится «В процессе»; если ответственных не осталось, снова «Новый» | Admin |
 | POST | /api/tickets/{id}/take | New/InProgress → InProgress, вызывающий становится ответственным | Developer |
-| POST | /api/tickets/{id}/commit | `{url}` InProgress → InReview; ссылка вида `https://github.com/<владелец>/<репо>/commit/<хеш>` | Developer-ответственный |
+| POST | /api/tickets/{id}/commit | `{url}` New или InProgress → InReview; ссылка на коммит GitHub (`.../владелец/репо/commit/хеш`), GitLab (`.../группа/репо/-/commit/хеш`) или Bitbucket (`.../владелец/репо/commits/хеш`) из репозитория проекта | Developer-ответственный |
 | POST | /api/tickets/{id}/accept | InReview → Closed | Tester |
 | POST | /api/tickets/{id}/reject | InReview → InProgress | Tester |
 | POST | /api/tickets/{id}/comments | `{text}` → 204 | участник |
